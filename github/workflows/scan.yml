@@ -2,7 +2,7 @@ name: FnO Candle Signals
 
 on:
   schedule:
-    - cron: "30 3 * * 1-5"      # 9:00 AM IST, Monday to Friday
+    - cron: "30 3 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
