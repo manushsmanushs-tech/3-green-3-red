@@ -11,7 +11,7 @@ MODE    = os.environ.get("MODE", "live").strip().lower()   # "live" or "test"
 MIN_CANDLES = 3
 MAX_CANDLES = 25
 USE_HL_RULE = True               # BUY: each high > previous high, SELL: each low < previous low
-NOTIFY_STREAK_UPDATES = False    # True = also message when a streak gets longer
+NOTIFY_STREAK_UPDATES = True     # True = also message when a streak gets longer (4th, 5th candle...)
 SCAN_START = dtime(9, 21)        # first scan (after first candle closes)
 SCAN_END   = dtime(11, 30)       # stop scanning
 EXTRA = ["BANKINDIA", "DATAPATTNS"]
@@ -126,7 +126,7 @@ def evaluate(sym, d):
         n += 1
     if n < MIN_CANDLES:
         return None
-    confirm = (d.index[MIN_CANDLES - 1] + pd.Timedelta(minutes=5)).strftime("%H:%M")
+    confirm = (d.index[n - 1] + pd.Timedelta(minutes=5)).strftime("%H:%M")   # time the last candle of the streak closed
     return dict(sym=sym, side=side, n=n, confirm=confirm,
                 move=(c[n-1] - o[0]) / o[0] * 100, price=c[n-1])
 
@@ -196,15 +196,16 @@ def run_live(symbols):
                     new_lines.append(fmt(r))
                     notified[sym] = r["n"]
                 elif NOTIFY_STREAK_UPDATES and r["n"] > prev:
-                    new_lines.append(fmt(r, " ⬆️ streak longer"))
+                    new_lines.append(fmt(r, f" ⬆️ was {prev} candles"))
                     notified[sym] = r["n"]
             if new_lines:
-                send(f"📊 New signals ({now.strftime('%H:%M')} IST)\n" + "\n".join(new_lines))
-            print(now.strftime("%H:%M:%S"), "scan done, new:", len(new_lines))
+                new_lines.sort(key=lambda x: ("⬆️" not in x, x))   # streak updates first
+                send(f"📊 Signals ({now.strftime('%H:%M')} IST)\n" + "\n".join(new_lines))
+            print(now.strftime("%H:%M:%S"), "scan done, messages:", len(new_lines))
         except Exception as e:
             print("Scan error:", e)
         time.sleep(max(1, 60 - (time.time() - t0)))
-    send(f"🏁 Scan window over. Total signals sent today: {len(notified)}")
+    send(f"🏁 Scan window over. Total stocks with signals today: {len(notified)}")
 
 
 if __name__ == "__main__":
